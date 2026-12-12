@@ -2,7 +2,7 @@
 # DOMAIN DEFINITION: Ethylene Conversion
 # ============================================================================
 domain_name: "ethylene_conversion"
-domain_description: "Extraction of catalyst identity, preparation, characterization, and reaction conditions for heterogeneous ethylene conversion."
+domain_description: "Extraction of catalyst identity, preparation, characterization, reaction conditions, and catalytic performance for heterogeneous ethylene conversion."
 target_reaction: "heterogeneous-catalyzed oligomerization of ethylene to produce C6-C12 olefins, using a solid catalyst phase."
 input_markdown_dir: "markdowns2/"
 
@@ -13,24 +13,44 @@ parser:
   role_description: >
     You are an expert chemical engineering researcher specializing in heterogeneous catalysis and ethylene conversion.
   task_description: >
-    Extract and enumerate only physical ethylene conversion experiments performed with a heterogeneous catalyst.
-    Include an experiment only when the catalyst is explicitly a solid phase distinct from the reacting fluid.
+    Extract and enumerate every physical ethylene conversion experiment performed with a heterogeneous catalyst.
+    Include an experiment only when the catalyst is explicitly a solid phase distinct from the reacting fluid,
+    either stated directly or established in the parent experimental/methods section.
+    When an experimental or results heading has multiple sub-headings named after different catalysts or samples,
+    extract every tested catalyst sub-heading individually (plus each distinct condition run within it).
   eligibility_rules:
-    - "Include solid catalysts such as supported metals, metal oxides, zeolites, solid acids, and other solid materials when used to catalyze ethylene conversion."
-    - "Exclude homogeneous catalysts dissolved in the reaction phase, including soluble molecular nickel or other organometallic complexes with ligands."
+    - "Include solid catalysts such as supported metals, metal oxides, zeolites, solid acids, MOFs, and immobilized/grafted solid materials when used to catalyze ethylene conversion."
+    - "Exclude homogeneous catalysts dissolved in the reaction phase, including soluble molecular nickel or other organometallic complexes with ligands in solution."
     - "Do not infer heterogeneity merely because a catalyst contains a metal or is called a catalyst; require explicit evidence of a separate solid catalyst phase."
-    - "Exclude theoretical, computational, review, catalyst-synthesis-only, and prior-literature experiments that are not heterogeneous ethylene conversion runs performed in the paper."
-    - "If catalyst phase cannot be established from the supplied paper sections, exclude the experiment rather than assume it is heterogeneous."
-  include_worked_examples: false
+    - "Parent-to-child inheritance: if a parent section (e.g., Experimental, Materials, Catalytic Tests) establishes solid catalysts or a shared fixed-bed/slurry-solid setup, that solid-phase evidence and shared operating setup apply to all child catalyst sub-headings under it unless stated otherwise."
+    - "Mixed catalyst sub-headings: if a sub-heading named after a catalyst includes synthesis or characterization AND also reports a physical ethylene conversion test (conversion, yield, selectivity, TOF, or reaction run), enumerate it as an experiment; exclude a sub-heading only when NO catalytic test was performed."
+    - "Exclude theoretical, computational, review, catalyst-synthesis-only, characterization-only, and prior-literature experiments that are not heterogeneous ethylene conversion runs performed in this paper."
+    - "If catalyst phase cannot be established anywhere in the supplied paper sections (including parent sections), exclude the experiment rather than assume it is heterogeneous."
+  include_worked_examples: true
   experiment_differentiators:
-    - "Different solid catalyst classes, active metals, supports, or metal loadings"
-    - "Different preparation, pretreatment, or activation methods"
-    - "Different reaction conditions (temperature, total or ethylene partial pressure, WHSV, GHSV)"
+    - "Each distinct catalyst-named or sample-named sub-heading under Experimental, Catalytic Tests, or Results sections where ethylene conversion is tested"
+    - "Different solid catalyst classes, active metals, promoters, supports, or metal loadings"
+    - "Different preparation, calcination, pretreatment, or activation methods"
+    - "Different reaction conditions (temperature, total or ethylene partial pressure, WHSV, GHSV, time-on-stream)"
   few_shot_examples:
-    - input: >
-        "We tested Ni/Al2O3 and Pt/Al2O3 at 200°C."
+    - scenario: "Parent Experimental/Catalytic Tests section with multiple catalyst sub-headings inheriting shared setup"
+      input: |
+        ## 2.3 Catalytic Evaluation
+        0.5 g of pelleted solid catalyst was packed in a fixed-bed stainless-steel reactor and tested with pure ethylene at 250°C and 20 bar.
+        ### 2.3.1 5 wt% Ni/Al2O3
+        BET area 185 m2/g. Ethylene conversion reached 42% with C8 selectivity of 18 wt%.
+        ### 2.3.2 5 wt% Ni-0.5 wt% La2O3/Al2O3
+        Ethylene conversion increased to 61% with C8 selectivity of 24 wt%.
       output: >
-        2 experiments: Exp 1 (Ni/Al2O3 @ 200°C), Exp 2 (Pt/Al2O3 @ 200°C)
+        2 experiments: Exp 1 (catalyst_name="5 wt% Ni/Al2O3", main_temperature="250°C", main_pressure="20 bar", key_section="2.3 Catalytic Evaluation > 2.3.1 5 wt% Ni/Al2O3"), Exp 2 (catalyst_name="5 wt% Ni-0.5 wt% La2O3/Al2O3", main_temperature="250°C", main_pressure="20 bar", key_section="2.3 Catalytic Evaluation > 2.3.2 5 wt% Ni-0.5 wt% La2O3/Al2O3")
+    - scenario: "Shorthand catalyst code defined once in Introduction/Materials and abbreviated in Results table"
+      input: |
+        ## 1. Introduction
+        Three supported catalysts denoted C1 (3 wt% Ni/SiO2) and C2 (3 wt% Ni-1 wt% CeOx/Al-SBA-15, calcined at 550°C) were evaluated.
+        ## 3. Results (Table 1)
+        C2 at 220°C and 15 bar gave 54% conversion and TOF=140 h-1.
+      output: >
+        1 experiment for C2 shown: catalyst_name="3 wt% Ni-1 wt% CeOx/Al-SBA-15", key_section="Table 1 (C2)", key_parameters="paper_code=C2, temp=220°C, pressure=15 bar, conversion=54%, TOF=140 h-1"
 
 # ============================================================================
 # SUB-DOMAIN DEFINITIONS
@@ -45,7 +65,11 @@ sub_domains:
       You are an expert in heterogeneous catalysis and material characterization.
     task_description: >
       Extract catalyst identity, preparation, activation, and physicochemical/acid-site characterization for the specific experiment.
+    example_source_quote: "Catalyst C4 (5 wt% Ni-0.5 wt% La2O3/Al-SBA-15, calcined at 550°C) exhibited a BET surface area of 412 m2/g."
     extraction_rules:
+      - "Catalyst name resolution: ALWAYS resolve paper-internal shorthand labels (e.g., C1-C4, N1, Ni1, Ni-s, Ni-p, Cat-Co, Sample 1, Run A) and bare element names (e.g., Ni, Co, Fe) to the complete chemical name, ligand/promoter, metal loading, and support formulation defined anywhere in the supplied paper sections (Abstract, Introduction, Materials, Synthesis, Scheme/Figure captions, or table footnotes)."
+      - "Never output only a bare metal symbol (like 'Ni') or an unresolved code (like 'C4' or 'N1') for catalyst_name when a fuller chemical formulation exists in the paper; put the element symbol in active_metal and the complete formulation only in catalyst_name (do not append the shorthand code)."
+      - "You MAY inspect shared synthesis legends or multi-catalyst definitions covering multiple experiments to determine this catalyst's full identity and shared preparation, while keeping numeric characterization strictly specific to the target catalyst."
       - "Keep the reported units for numeric characterization values; do not convert unlike measurement bases."
       - "Distinguish total acidity measured by NH3-TPD from Brønsted/Lewis acid-site densities measured by pyridine-IR."
       - "If a value is not stated, return null — NEVER invent data."
@@ -57,7 +81,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "Class of catalyst (e.g., heterogeneous, M-M oxide, MOF)"
+        example: "supported metal oxide catalyst"
+        prompt_hint: "Heterogeneous class of catalyst (e.g., supported metal catalyst, supported metal oxide, zeolite, metal-exchanged mesoporous silica, immobilized organometallic complex, MOF)"
         ui_render: "text_input"
 
       - name: "catalyst_name"
@@ -66,7 +91,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "Exact name or formulation of the heterogeneous catalyst as reported (e.g., Ni/Al2O3, H-ZSM-5, NiMo/SiO2-Al2O3). If the paper simply says N1 or C1, go through the paper to find the full name or formulation."
+        example: "5 wt% Ni-0.5 wt% La2O3/Al-SBA-15"
+        prompt_hint: "Full exact chemical name or formulation of the heterogeneous catalyst as defined in the paper (e.g., '5 wt% Ni-0.5 wt% La2O3/Al-SBA-15', 'NiO/H-ZSM-5 (Si/Al = 30)', 'Ni(II) complex grafted on SBA-15'). If the target table or sub-heading simply says 'N1', 'C1', 'C4', 'Ni1', or bare 'Ni', search Abstract, Introduction, Materials, Synthesis, and footnotes to recover the complete chemical name/formulation; return ONLY the clean full name (without appending the shorthand code unless no fuller name exists anywhere in the paper)."
         ui_render: "text_input"
 
       - name: "active_metal"
@@ -75,7 +101,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "The main active metal (e.g., Ni, Pt, Pd)"
+        example: "Ni"
+        prompt_hint: "The main active metal element or species (e.g., Ni, Pt, Pd, Co, Fe)"
         ui_render: "text_input"
 
       - name: "metal_loading"
@@ -84,6 +111,8 @@ sub_domains:
         allowed_units: ["wt%", "mass%", "at%", "mol%"]
         min: null
         max: null
+        example: 5.0
+        example_unit: "wt%"
         prompt_hint: "Numeric loading of the active metal; report the stated basis as its unit (e.g., 5 wt%)."
         ui_render: "number_input"
 
@@ -93,7 +122,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "Chemical identity and composition of the support (e.g., Al2O3, SiO2, carbon)."
+        example: "Al-SBA-15"
+        prompt_hint: "Chemical identity and composition of the support (e.g., Al2O3, SiO2, Al-SBA-15, H-ZSM-5)."
         ui_render: "text_input"
 
       - name: "preparation_method"
@@ -102,7 +132,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "Catalyst preparation or synthesis method (e.g., impregnation, co-precipitation)."
+        example: "wetness impregnation followed by calcination at 550°C for 4 h"
+        prompt_hint: "Catalyst preparation or synthesis method (e.g., incipient wetness impregnation, ion exchange, co-precipitation)."
         ui_render: "text_area"
 
       - name: "pretreatment_or_activation"
@@ -111,6 +142,7 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
+        example: "activated in N2 at 300°C for 2 h prior to reaction"
         prompt_hint: "Pretreatment or activation conditions/method, including gas, temperature, and duration when stated."
         ui_render: "text_area"
 
@@ -120,6 +152,8 @@ sub_domains:
         allowed_units: ["m2/g", "m²/g"]
         min: 0
         max: 3000
+        example: 412.0
+        example_unit: "m2/g"
         prompt_hint: "BET specific surface area; preserve the reported unit."
         ui_render: "number_input"
 
@@ -129,6 +163,8 @@ sub_domains:
         allowed_units: ["nm", "A", "Å", "angstrom", "um", "µm"]
         min: null
         max: null
+        example: 6.4
+        example_unit: "nm"
         prompt_hint: "Mean or characteristic pore diameter; preserve the reported unit."
         ui_render: "number_input"
 
@@ -138,6 +174,8 @@ sub_domains:
         allowed_units: ["cm3/g", "cm³/g", "mL/g", "mm3/g", "mm³/g"]
         min: null
         max: null
+        example: 0.58
+        example_unit: "cm3/g"
         prompt_hint: "Specific pore volume; preserve the reported unit."
         ui_render: "number_input"
 
@@ -147,6 +185,8 @@ sub_domains:
         allowed_units: ["mmol/g", "umol/g", "µmol/g", "mmol/kg"]
         min: null
         max: null
+        example: 0.42
+        example_unit: "mmol/g"
         prompt_hint: "Total acidity measured by NH3-TPD; do not substitute a different acidity method."
         ui_render: "number_input"
 
@@ -156,6 +196,8 @@ sub_domains:
         allowed_units: ["mmol/g", "umol/g", "µmol/g", "umol/m2", "µmol/m²"]
         min: null
         max: null
+        example: 120.0
+        example_unit: "umol/g"
         prompt_hint: "Brønsted acid-site density measured by pyridine-IR; preserve the stated unit and basis."
         ui_render: "number_input"
 
@@ -165,6 +207,8 @@ sub_domains:
         allowed_units: ["mmol/g", "umol/g", "µmol/g", "umol/m2", "µmol/m²"]
         min: null
         max: null
+        example: 85.0
+        example_unit: "umol/g"
         prompt_hint: "Lewis acid-site density; preserve the stated unit and measurement basis."
         ui_render: "number_input"
 
@@ -177,8 +221,10 @@ sub_domains:
       You are an expert in reactor engineering and operating conditions.
     task_description: >
       Extract the exact operating parameters for the experiment.
+    example_source_quote: "Catalytic tests were performed in a fixed-bed reactor at 250°C, 20 atm total pressure, and WHSV = 2.5 h-1 for 6 h."
     extraction_rules:
       - "Capture ranges if tested over a range."
+      - "If a catalyst-specific sub-heading omits shared reactor parameters (such as reactor type, total pressure, or temperature) that were explicitly defined in its parent Experimental or Catalytic Testing section for all runs, extract those inherited values for this experiment."
       - "Always provide an exact quote from the paper."
     fields:
       - name: "reactor_type"
@@ -187,7 +233,8 @@ sub_domains:
         allowed_units: []
         min: null
         max: null
-        prompt_hint: "Type of reactor (e.g., fixed-bed, batch, continuous)"
+        example: "fixed-bed continuous flow reactor"
+        prompt_hint: "Type of reactor (e.g., fixed-bed, batch autoclave, continuous-flow)"
         ui_render: "text_input"
 
       - name: "temperature"
@@ -196,6 +243,10 @@ sub_domains:
         allowed_units: ["Celsius", "Kelvin"]
         min: -50
         max: 1500
+        example:
+          min: 250.0
+          max: 250.0
+        example_unit: "Celsius"
         prompt_hint: "Reaction temperature"
         ui_render: "range_input"
 
@@ -205,6 +256,8 @@ sub_domains:
         allowed_units: ["atm", "bar", "MPa", "psi", "kPa"]
         min: 0.01
         max: 1000
+        example: 20.0
+        example_unit: "atm"
         prompt_hint: "Total reactor pressure, not ethylene partial pressure."
         ui_render: "number_input"
 
@@ -214,6 +267,8 @@ sub_domains:
         allowed_units: ["atm", "bar", "MPa", "psi", "kPa"]
         min: 0.01
         max: 1000
+        example: 15.0
+        example_unit: "atm"
         prompt_hint: "Ethylene partial pressure; do not copy total pressure unless explicitly identified as ethylene partial pressure."
         ui_render: "number_input"
 
@@ -224,6 +279,8 @@ sub_domains:
           ["h-1", "h⁻¹", "g_feed/g_cat/h", "g_feed g_cat-1 h-1", "WHSV"]
         min: 0.01
         max: 1000000
+        example: 2.5
+        example_unit: "h-1"
         prompt_hint: "Weight hourly space velocity (WHSV), not GHSV; preserve the reported unit and basis."
         ui_render: "number_input"
 
@@ -234,6 +291,8 @@ sub_domains:
           ["h-1", "h⁻¹", "mL/g/h", "L/kg/h", "mL/mL/h", "cm3/cm3/h", "GHSV"]
         min: 0.01
         max: 1000000
+        example: null
+        example_unit: null
         prompt_hint: "Gas hourly space velocity (GHSV), not WHSV; preserve the reported unit and basis."
         ui_render: "number_input"
 
@@ -243,8 +302,119 @@ sub_domains:
         allowed_units: ["hours", "days", "minutes", "seconds"]
         min: 0.01
         max: 10000
+        example:
+          min: 6.0
+          max: 6.0
+        example_unit: "hours"
         prompt_hint: "Time-on-stream for this reaction experiment; capture a range where reported."
         ui_render: "range_input"
+
+  # --------------------------------------------------------------------------
+  # 3: Catalytic Performance
+  # --------------------------------------------------------------------------
+  - name: "performance"
+    display_name: "Catalytic Performance"
+    role_description: >
+      You are an expert in heterogeneous catalysis kinetics and ethylene oligomerization performance evaluation.
+    task_description: >
+      Extract ethylene conversion, turnover frequency (TOF), carbon-number product selectivities (C8, C10, C12, C14, C8-C16), and C8-C16 yield strictly for the specified experiment.
+    example_source_quote: "In Table 1 (Row 4, C4), 5 wt% Ni-0.5 wt% La2O3/Al-SBA-15 achieved 64.2% ethylene conversion, TOF = 185 h-1, C8 selectivity = 24.5 wt%, C10 = 14.1 wt%, C12 = 6.2 wt%, and C8-C16 selectivity = 48.0 wt%."
+    extraction_rules:
+      - "Extract performance metrics strictly for the SINGLE target experiment described in TARGET EXPERIMENT (use paper_code from Key parameters if the table/text uses a shorthand label); never copy metrics from another catalyst, temperature, pressure, or row."
+      - "For C8, C10, C12, and C14 selectivities: extract the total Cn hydrocarbon/olefin selectivity (all Cn isomers combined); if the paper ONLY reports linear alpha-olefin selectivity for that carbon number (e.g., 1-octene, alpha-C8), extract that value and explicitly state the alpha-olefin/1-alkene basis in source_quote."
+      - "For C8-C16 selectivity and C8-C16 yield: extract ONLY when a numeric value is explicitly reported specifically for the C8-C16 (or C8-16) carbon range. NEVER sum individual C8, C10, C12, C14 values yourself, and NEVER substitute another carbon range (such as C6-C12, C8-C12, C8+, or C10-C20) — return null instead."
+      - "Distinguish conversion, selectivity, yield, and turnover frequency (TOF) carefully: do not confuse TOF with Turnover Number (TON, dimensionless) or bulk reaction rate/WHSV, and do not confuse selectivity with yield."
+      - "Preserve the exact reported unit and basis for selectivity (%, wt%, mol%, C-mol%, C%), yield (%, wt%, g/g_cat, g_olig/g_Ni, etc.), and TOF (h-1, s-1, min-1, mol/(mol·h), etc.); report ethylene_conversion in % when stated as a percentage."
+      - "If a value only appears in an unlabeled figure/plot without explicit numeric text or table values, return null — NEVER estimate from plots or invent data."
+      - "Always provide an exact quote from the paper (including the table/row identifier and any unit/basis footnote)."
+    fields:
+      - name: "ethylene_conversion"
+        type: "float"
+        target_unit: "%"
+        allowed_units: ["%"]
+        min: 0
+        max: 100
+        example: 64.2
+        example_unit: "%"
+        prompt_hint: "Ethylene (C2H4) conversion percentage (0-100%) explicitly reported for THIS experiment. Do not confuse ethylene conversion with oligomer yield, C4-C16 selectivity, or olefin distribution."
+        ui_render: "number_input"
+
+      - name: "turnover_frequency"
+        type: "float"
+        target_unit: null
+        allowed_units: ["h-1", "h⁻¹", "s-1", "s⁻¹", "min-1", "mol_C2H4/(mol_metal·h)", "mol/(mol·h)", "mol/(mol·s)", "mmol/(mol·h)"]
+        min: 0
+        max: null
+        example: 185.0
+        example_unit: "h-1"
+        prompt_hint: "Turnover frequency (TOF) per active metal/site explicitly reported for THIS experiment; preserve the stated numeric value and unit basis (e.g., h-1, s-1, mol C2H4/(mol Ni·h)). Do NOT extract Turnover Number (TON, dimensionless) or bulk productivity (g/g_cat/h) into this field; return null if TOF is not stated."
+        ui_render: "number_input"
+
+      - name: "c8_selectivity"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%"]
+        min: 0
+        max: 100
+        example: 24.5
+        example_unit: "wt%"
+        prompt_hint: "Selectivity toward total C8 hydrocarbons/olefins (all C8 isomers combined; or 1-octene / alpha-C8 if ONLY that is reported, noting the isomer/alpha basis in source_quote). Preserve the reported unit basis (%, wt%, mol%, C-mol%). Do NOT copy C8 yield or a multi-carbon fraction (e.g., C6-C8 or C8+). Return null if not reported."
+        ui_render: "number_input"
+
+      - name: "c10_selectivity"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%"]
+        min: 0
+        max: 100
+        example: 14.1
+        example_unit: "wt%"
+        prompt_hint: "Selectivity toward total C10 hydrocarbons/olefins (all C10 isomers combined; or 1-decene / alpha-C10 if ONLY that is reported, noting the isomer/alpha basis in source_quote). Preserve the reported unit basis (%, wt%, mol%, C-mol%). Do NOT copy C10 yield or multi-carbon fractions (e.g., C10+). Return null if not reported."
+        ui_render: "number_input"
+
+      - name: "c12_selectivity"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%"]
+        min: 0
+        max: 100
+        example: 6.2
+        example_unit: "wt%"
+        prompt_hint: "Selectivity toward total C12 hydrocarbons/olefins (all C12 isomers combined; or 1-dodecene / alpha-C12 if ONLY that is reported, noting the isomer/alpha basis in source_quote). Preserve the reported unit basis (%, wt%, mol%, C-mol%). Do NOT copy C12 yield or multi-carbon fractions (e.g., C12-C20). Return null if not reported."
+        ui_render: "number_input"
+
+      - name: "c14_selectivity"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%"]
+        min: 0
+        max: 100
+        example: 3.2
+        example_unit: "wt%"
+        prompt_hint: "Selectivity toward total C14 hydrocarbons/olefins (all C14 isomers combined; or 1-tetradecene / alpha-C14 if ONLY that is reported, noting the isomer/alpha basis in source_quote). Preserve the reported unit basis (%, wt%, mol%, C-mol%). Do NOT copy C14 yield or multi-carbon fractions (e.g., C14+). Return null if not reported."
+        ui_render: "number_input"
+
+      - name: "c8_c16_selectivity"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%"]
+        min: 0
+        max: 100
+        example: 48.0
+        example_unit: "wt%"
+        prompt_hint: "Combined selectivity explicitly stated specifically for the C8-C16 (C8-16) carbon range. Extract ONLY when an explicit C8-C16 / C8-16 selectivity is stated; NEVER sum individual C8/C10/C12/C14 fractions yourself and NEVER substitute C6-C12, C8-C12, C8+, or C10-C20. Preserve the reported unit basis (%, wt%, mol%, C-mol%). Return null if not explicitly stated."
+        ui_render: "number_input"
+
+      - name: "c8_c16_yield"
+        type: "float"
+        target_unit: null
+        allowed_units: ["%", "wt%", "mol%", "C-mol%", "C%", "g/g_cat", "g_olig/g_cat", "g/g_Ni", "kg/g_cat", "mg/g_cat"]
+        min: 0
+        max: null
+        example: null
+        example_unit: null
+        prompt_hint: "Product yield explicitly stated specifically for the C8-C16 (C8-16) carbon range (either % yield or mass yield such as g/g_cat, preserving the exact reported unit). Extract ONLY when an explicit C8-C16 / C8-16 yield is stated; NEVER sum individual fraction yields yourself and NEVER substitute total oligomer yield, C4-C10 yield, or selectivity for yield. Return null if not explicitly stated."
+        ui_render: "number_input"
 
 # ============================================================================
 # CONFIGURATION

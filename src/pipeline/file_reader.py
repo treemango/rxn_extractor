@@ -31,20 +31,32 @@ _SECTION_ALIASES = {
         "abstract", "introduction", "experimental", "methods", "materials and methods",
         "experiments", "results", "discussion", "conclusion", "catalytic tests", "catalytic activity",
         "results and discussion",
+        "catalytic", "oligomerization", "conversion", "evaluation", "performance",
+        "testing", "tests", "activity", "reaction", "reactor", "studies", "screening",
+        "materials", "synthesis", "preparation", "characterization",
     ),
     "catalyst": (
-        "catalyst", "preparation", "synthesis", "characterization", "materials and methods",
-        "experimental", "methods",
+        "catalyst", "catalytic", "preparation", "synthesis", "characterization",
+        "materials", "materials and methods", "reagents", "chemicals",
+        "nomenclature", "abbreviations", "abbreviation",
+        "experimental", "methods", "introduction",
     ),
     "conditions": (
-        "reaction conditions", "catalytic tests", "catalytic experiments", "experimental",
-        "methods", "results",
+        "reaction conditions", "catalytic tests", "catalytic experiments",
+        "catalytic evaluation", "catalytic activity", "catalytic performance", "catalytic studies",
+        "oligomerization", "reactor", "experimental", "methods", "results",
     ),
     "performance": (
         "results", "discussion", "conclusion", "catalytic tests", "catalytic activity",
-        "performance", "evaluation",
+        "catalytic performance", "catalytic evaluation", "performance", "evaluation",
+        "oligomerization",
     ),
     "metadata": ("abstract", "metadata", "front matter"),
+}
+_GENERIC_LOCATOR_WORDS = {
+    "abstract", "introduction", "experimental", "experimental section",
+    "methods", "materials", "materials and methods", "results",
+    "results and discussion", "discussion", "conclusion", "conclusions",
 }
 _REFERENCE_HEADING = re.compile(
     r"\b(references?|bibliography|literature cited|works cited)\b"
@@ -132,10 +144,20 @@ def select_sections(
     ]
     locator_matches = [
         section for section in eligible
-        if locator and _locator_matches(locator, section.text)
+        if locator and _locator_matches(locator, section.text, section.heading_path)
+    ]
+    locator_ancestors = [
+        section for section in eligible
+        if section.heading_path
+        and any(
+            len(loc_sec.heading_path) > len(section.heading_path)
+            and loc_sec.heading_path[:len(section.heading_path)] == section.heading_path
+            for loc_sec in locator_matches
+        )
     ]
     selected_by_id = {section.section_id: section for section in supporting}
     selected_by_id.update({section.section_id: section for section in matched})
+    selected_by_id.update({section.section_id: section for section in locator_ancestors})
     selected_by_id.update({section.section_id: section for section in locator_matches})
     used_fallback = not (matched or locator_matches)
     if used_fallback:
@@ -167,12 +189,102 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.casefold().replace("&", " and ")).strip()
 
 
-def _locator_matches(locator: str, section_text: str) -> bool:
-    locator_terms = re.findall(r"\b(?:table|row|test|figure)\s+\d+[a-z]?\b", locator, re.I)
+def _word_boundary_in(needle: str, haystack: str) -> bool:
+    if not needle or not haystack:
+        return False
+    return re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", haystack) is not None
+
+
+def _container_term_matches(term: str, normalized_haystack: str) -> bool:
+    norm_term = _normalize_text(term)
+    if not norm_term:
+        return False
+    fig_match = re.match(r"^(?:fig|figure)\s+(\d+[a-z]?)$", norm_term)
+    if fig_match:
+        num = fig_match.group(1)
+        return (
+            _word_boundary_in(f"fig {num}", normalized_haystack)
+            or _word_boundary_in(f"figure {num}", normalized_haystack)
+        )
+    return _word_boundary_in(norm_term, normalized_haystack)
+
+
+def _locator_matches(
+    locator: str,
+    section_text: str,
+    heading_path: Tuple[str, ...] = (),
+) -> bool:
+    display_path = " > ".join(heading_path)
     normalized_section = _normalize_text(section_text)
-    return bool(locator_terms) and all(
-        _normalize_text(term) in normalized_section for term in locator_terms
+    normalized_path = _normalize_text(display_path)
+    normalized_haystack = f"{normalized_path} {normalized_section}".strip()
+
+    primary_containers = re.findall(
+        r"\b(?:table|figure|fig\.?|scheme)\s*\d+[a-z]?\b",
+        locator,
+        re.I,
     )
+    if primary_containers and all(
+        _container_term_matches(term, normalized_haystack)
+        for term in primary_containers
+    ):
+        return True
+
+    sub_terms = re.findall(r"\b(?:row|test|run|entry)\s+\d+[a-z]?\b", locator, re.I)
+    if not primary_containers and sub_terms and all(
+        _word_boundary_in(_normalize_text(term), normalized_haystack)
+        for term in sub_terms
+    ):
+        return True
+
+    if normalized_path:
+        # Match leaf section/sub-heading references such as "2.3 Catalytic Evaluation > 2.3.2 Ni/Al2O3"
+        # without matching parent segments across sibling sub-headings.
+        path_segments = [p.strip() for p in locator.split(">") if p.strip()]
+        leaf = path_segments[-1] if path_segments else locator
+        leaf_parts = [p.strip() for p in leaf.split(",") if p.strip()]
+        candidates = []
+
+        # Full normalized locator path (e.g. "2 3 catalytic evaluation 2 3 2 ni al2o3")
+        if len(path_segments) >= 2:
+            full_norm = _normalize_text(re.sub(r"\([^)]*\)", "", locator))
+            if len(full_norm) >= 4 and full_norm not in _GENERIC_LOCATOR_WORDS:
+                candidates.append(full_norm)
+
+        for part in leaf_parts:
+            cleaned = re.sub(r"\([^)]*\)", "", part).strip()
+            for variant in (part, cleaned):
+                norm = _normalize_text(variant)
+                if len(norm) >= 4 and norm not in _GENERIC_LOCATOR_WORDS:
+                    candidates.append(norm)
+        sec_num_match = re.match(
+            r"^\s*(?:section\s+(\d+(?:\.\d+)*)|(\d+(?:\.\d+)+))(?!\s*(?:%|wt|mol|at|g|mg|ml|h|bar|atm|kpa|mpa|c|k)\b)\b",
+            leaf,
+            re.I,
+        )
+        if sec_num_match:
+            sec_num = sec_num_match.group(1) or sec_num_match.group(2)
+            norm_num = _normalize_text(sec_num)
+            if norm_num:
+                candidates.append(norm_num)
+
+        leaf_heading_norm = _normalize_text(heading_path[-1]) if heading_path else normalized_path
+        exact_leaf_cands = [
+            _normalize_text(re.sub(r"\([^)]*\)", "", p))
+            for p in leaf_parts
+        ]
+        if any(
+            len(c) >= 2 and c not in _GENERIC_LOCATOR_WORDS and c == leaf_heading_norm
+            for c in exact_leaf_cands
+        ):
+            return True
+        if any(
+            _word_boundary_in(cand, leaf_heading_norm) or _word_boundary_in(cand, normalized_path)
+            for cand in candidates
+        ):
+            return True
+
+    return False
 
 
 def discover_papers(input_dir: str) -> List[Dict[str, str]]:

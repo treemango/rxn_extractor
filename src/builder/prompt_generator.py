@@ -14,18 +14,117 @@ _PARSER_EXAMPLES = """
 ## WORKED EXAMPLES — READ ALL OF THESE CAREFULLY
 
 ────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 1: Ligand / Catalyst Variation (most common type)
+EXAMPLE 1: Experimental / Results Heading With Catalyst-Named Sub-Headings
 ────────────────────────────────────────────────────────────────────────────────
-Scenario: A paper tests 3 different ligands combined with Ni(COD)2, all at 80°C
-and 30-32 atm. Results are in Table 1.
+Scenario: A parent section establishes a solid catalyst bed and shared reactor
+conditions once, followed by separate sub-headings named after each catalyst.
+Each tested catalyst sub-heading MUST be extracted as its own experiment.
 
 Input text excerpt:
-"N-(pyrazin-2-yl) (1), N-(pyridin-2-yl) (2), and N-(pyrimidin-2-yl) (3)
-α-diphenylphosphinoglycines combined with Ni(COD)2 were tested. Table 1:
-Ligand 1: TOF=52 h-1, butene yield=379 golig/gNi.
-Ligand 2: TOF=411 h-1, butene yield=1556 golig/gNi.
-Ligand 3: TOF=384 h-1, butene yield=881 golig/gNi.
-Conditions: 80°C, 30-32 atm, THF solvent, 18-22 h."
+"[SECTION section-003 | 2. Experimental > 2.3 Catalytic Testing]
+All reactions were run over 0.5 g of pelleted solid catalyst packed in a
+fixed-bed quartz reactor at 250°C, 20 bar ethylene, WHSV = 2 h-1.
+
+[SECTION section-004 | 2. Experimental > 2.3 Catalytic Testing > 2.3.1 Ni/Al2O3]
+BET area was 185 m2/g. Ethylene conversion reached 42% (C8 selectivity 18 wt%).
+
+[SECTION section-005 | 2. Experimental > 2.3 Catalytic Testing > 2.3.2 Ni-La/Al2O3]
+Adding La2O3 raised conversion to 61% (C8 selectivity 24 wt%, TOF = 160 h-1).
+
+[SECTION section-006 | 2. Experimental > 2.3 Catalytic Testing > 2.3.3 Co/H-ZSM-5 (synthesis only)]
+Co/H-ZSM-5 was calcined at 550°C and characterized by XRD; not tested in ethylene feed."
+
+Correct output:
+{
+  "total_experiments": 2,
+  "experiments": [
+    {
+      "experiment_number": 1,
+      "brief_description": "Ni/Al2O3 fixed-bed ethylene oligomerization at 250°C and 20 bar",
+      "catalyst_name": "Ni/Al2O3",
+      "reactant": "ethylene",
+      "main_temperature": "250°C",
+      "main_pressure": "20 bar",
+      "products_mentioned": "C8 olefins (18 wt% selectivity)",
+      "key_section": "2.3 Catalytic Testing > 2.3.1 Ni/Al2O3",
+      "key_parameters": "catalyst=Ni/Al2O3, temp=250°C, pressure=20 bar, WHSV=2 h-1, conversion=42%, C8_sel=18 wt%",
+      "confidence": 5
+    },
+    {
+      "experiment_number": 2,
+      "brief_description": "Ni-La/Al2O3 fixed-bed ethylene oligomerization at 250°C and 20 bar",
+      "catalyst_name": "Ni-La/Al2O3",
+      "reactant": "ethylene",
+      "main_temperature": "250°C",
+      "main_pressure": "20 bar",
+      "products_mentioned": "C8 olefins (24 wt% selectivity)",
+      "key_section": "2.3 Catalytic Testing > 2.3.2 Ni-La/Al2O3",
+      "key_parameters": "catalyst=Ni-La/Al2O3, temp=250°C, pressure=20 bar, WHSV=2 h-1, conversion=61%, C8_sel=24 wt%, TOF=160 h-1",
+      "confidence": 5
+    }
+  ],
+  "extraction_notes": "Two tested catalyst sub-headings inherited shared fixed-bed solid conditions from section 2.3; synthesis-only sub-heading 2.3.3 was excluded."
+}
+
+────────────────────────────────────────────────────────────────────────────────
+EXAMPLE 2: Shorthand Code Resolved Across Sections + Table Rows
+────────────────────────────────────────────────────────────────────────────────
+Scenario: The paper defines shorthand codes (C1, C4) once in Introduction or
+Materials, then uses only the codes or metal names in Results tables. Put the
+FULL resolved chemical name in catalyst_name and record paper_code in key_parameters.
+
+Input text excerpt:
+"[SECTION section-002 | 1. Introduction]
+Two solid catalysts were synthesized: 3 wt% Ni/SiO2 (denoted C1) and 5 wt% Ni-0.5 wt% CeOx supported on mesoporous Al-SBA-15 (denoted C4).
+
+[SECTION section-007 | 3. Results > Table 1]
+Table 1. Ethylene oligomerization at 220°C, 15 atm:
+| Sample | Conv (%) | TOF (h-1) | C8-C16 sel (%) |
+| C1     | 38.0     | 75        | 29.0           |
+| C4     | 64.2     | 185       | 48.0           |"
+
+Correct output:
+{
+  "total_experiments": 2,
+  "experiments": [
+    {
+      "experiment_number": 1,
+      "brief_description": "3 wt% Ni/SiO2 (labeled C1) tested at 220°C and 15 atm",
+      "catalyst_name": "3 wt% Ni/SiO2",
+      "reactant": "ethylene",
+      "main_temperature": "220°C",
+      "main_pressure": "15 atm",
+      "products_mentioned": "C8-C16 olefins (29.0% selectivity)",
+      "key_section": "Table 1, Row 1 (C1)",
+      "key_parameters": "paper_code=C1, temp=220°C, pressure=15 atm, conversion=38.0%, TOF=75 h-1, C8-C16_sel=29.0%",
+      "confidence": 5
+    },
+    {
+      "experiment_number": 2,
+      "brief_description": "5 wt% Ni-0.5 wt% CeOx/mesoporous Al-SBA-15 (labeled C4) tested at 220°C and 15 atm",
+      "catalyst_name": "5 wt% Ni-0.5 wt% CeOx/mesoporous Al-SBA-15",
+      "reactant": "ethylene",
+      "main_temperature": "220°C",
+      "main_pressure": "15 atm",
+      "products_mentioned": "C8-C16 olefins (48.0% selectivity)",
+      "key_section": "Table 1, Row 2 (C4)",
+      "key_parameters": "paper_code=C4, temp=220°C, pressure=15 atm, conversion=64.2%, TOF=185 h-1, C8-C16_sel=48.0%",
+      "confidence": 5
+    }
+  ],
+  "extraction_notes": "Resolved codes C1 and C4 from Introduction into full formulations while preserving paper_code in key_parameters."
+}
+
+────────────────────────────────────────────────────────────────────────────────
+EXAMPLE 3: Temperature Series on One Heterogeneous Catalyst
+────────────────────────────────────────────────────────────────────────────────
+Scenario: Same solid catalyst tested at 3 temperatures -> 3 separate experiments.
+
+Input text excerpt:
+"Table 2. Effect of temperature over Ni/H-ZSM-5 (20 bar, WHSV=1.5 h-1):
+Test 1 (200°C): Conv=28%, C8-C16 yield=19%.
+Test 2 (250°C): Conv=55%, C8-C16 yield=37%.
+Test 3 (300°C): Conv=74%, C8-C16 yield=41%."
 
 Correct output:
 {
@@ -33,261 +132,83 @@ Correct output:
   "experiments": [
     {
       "experiment_number": 1,
-      "brief_description": "N-(pyrazin-2-yl) α-diphenylphosphinoglycine with Ni(COD)2 at 80°C",
-      "catalyst_name": "1/Ni(COD)2",
+      "brief_description": "Ni/H-ZSM-5 tested at 200°C and 20 bar",
+      "catalyst_name": "Ni/H-ZSM-5",
       "reactant": "ethylene",
-      "main_temperature": "80°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butene-1, hexene-1",
-      "key_section": "Table 1, Row 1 (Ligand 1)",
-      "key_parameters": "ligand=N-(pyrazin-2-yl), TOF=52 h-1, butene_yield=379 golig/gNi",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 2,
-      "brief_description": "N-(pyridin-2-yl) α-diphenylphosphinoglycine with Ni(COD)2 at 80°C",
-      "catalyst_name": "2/Ni(COD)2",
-      "reactant": "ethylene",
-      "main_temperature": "80°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butene-1, hexene-1",
-      "key_section": "Table 1, Row 2 (Ligand 2)",
-      "key_parameters": "ligand=N-(pyridin-2-yl), TOF=411 h-1, butene_yield=1556 golig/gNi",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 3,
-      "brief_description": "N-(pyrimidin-2-yl) α-diphenylphosphinoglycine with Ni(COD)2 at 80°C",
-      "catalyst_name": "3/Ni(COD)2",
-      "reactant": "ethylene",
-      "main_temperature": "80°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butene-1, hexene-1",
-      "key_section": "Table 1, Row 3 (Ligand 3)",
-      "key_parameters": "ligand=N-(pyrimidin-2-yl), TOF=384 h-1, butene_yield=881 golig/gNi",
-      "confidence": 5
-    }
-  ],
-  "extraction_notes": "Three distinct catalyst systems tested at identical conditions."
-}
-
-────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 2: Temperature Series (same catalyst, different temperatures)
-────────────────────────────────────────────────────────────────────────────────
-Scenario: A paper tests ONE catalyst at 5 different temperatures (30, 55, 80, 105, 130°C).
-Each temperature row in Table 2 is a SEPARATE experiment.
-
-Input text excerpt:
-"Table 2. Results of catalytic tests of the 1/Ni(COD)2 system at 30-130°C.
-Test 1: T=30°C, α=0.52, TOF=ND, butene=39.2%.
-Test 2: T=55°C, α=0.66, TOF=48 h-1, butene=16.9%.
-Test 3: T=80°C, α=0.19, TOF=52 h-1, butene=72.6%.
-Test 4: T=105°C, α=0.20, TOF=509 h-1, butene=71.4%.
-Test 5: T=130°C, α=0.41, TOF=203 h-1, butene=31.3%."
-
-Correct output:
-{
-  "total_experiments": 5,
-  "experiments": [
-    {
-      "experiment_number": 1,
-      "brief_description": "1/Ni(COD)2 catalyst at 30°C",
-      "catalyst_name": "1/Ni(COD)2",
-      "reactant": "ethylene",
-      "main_temperature": "30°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butenes (39.2%)",
+      "main_temperature": "200°C",
+      "main_pressure": "20 bar",
+      "products_mentioned": "C8-C16 yield 19%",
       "key_section": "Table 2, Test 1",
-      "key_parameters": "temp=30°C, alpha=0.52, TOF=ND, butene_selectivity=39.2%",
+      "key_parameters": "catalyst=Ni/H-ZSM-5, temp=200°C, pressure=20 bar, WHSV=1.5 h-1, conversion=28%",
       "confidence": 5
     },
     {
       "experiment_number": 2,
-      "brief_description": "1/Ni(COD)2 catalyst at 55°C",
-      "catalyst_name": "1/Ni(COD)2",
+      "brief_description": "Ni/H-ZSM-5 tested at 250°C and 20 bar",
+      "catalyst_name": "Ni/H-ZSM-5",
       "reactant": "ethylene",
-      "main_temperature": "55°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butenes (16.9%)",
+      "main_temperature": "250°C",
+      "main_pressure": "20 bar",
+      "products_mentioned": "C8-C16 yield 37%",
       "key_section": "Table 2, Test 2",
-      "key_parameters": "temp=55°C, alpha=0.66, TOF=48 h-1, butene_selectivity=16.9%",
+      "key_parameters": "catalyst=Ni/H-ZSM-5, temp=250°C, pressure=20 bar, WHSV=1.5 h-1, conversion=55%",
       "confidence": 5
     },
     {
       "experiment_number": 3,
-      "brief_description": "1/Ni(COD)2 catalyst at 80°C",
-      "catalyst_name": "1/Ni(COD)2",
+      "brief_description": "Ni/H-ZSM-5 tested at 300°C and 20 bar",
+      "catalyst_name": "Ni/H-ZSM-5",
       "reactant": "ethylene",
-      "main_temperature": "80°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butenes (72.6%), hexenes (20.6%)",
+      "main_temperature": "300°C",
+      "main_pressure": "20 bar",
+      "products_mentioned": "C8-C16 yield 41%",
       "key_section": "Table 2, Test 3",
-      "key_parameters": "temp=80°C, alpha=0.19, TOF=52 h-1, butene_selectivity=72.6%",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 4,
-      "brief_description": "1/Ni(COD)2 catalyst at 105°C",
-      "catalyst_name": "1/Ni(COD)2",
-      "reactant": "ethylene",
-      "main_temperature": "105°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butenes (71.4%), hexenes (21.2%)",
-      "key_section": "Table 2, Test 4",
-      "key_parameters": "temp=105°C, alpha=0.20, TOF=509 h-1, butene_selectivity=71.4%",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 5,
-      "brief_description": "1/Ni(COD)2 catalyst at 130°C",
-      "catalyst_name": "1/Ni(COD)2",
-      "reactant": "ethylene",
-      "main_temperature": "130°C",
-      "main_pressure": "30-32 atm",
-      "products_mentioned": "butenes (31.3%)",
-      "key_section": "Table 2, Test 5",
-      "key_parameters": "temp=130°C, alpha=0.41, TOF=203 h-1, butene_selectivity=31.3%",
+      "key_parameters": "catalyst=Ni/H-ZSM-5, temp=300°C, pressure=20 bar, WHSV=1.5 h-1, conversion=74%",
       "confidence": 5
     }
   ],
-  "extraction_notes": "Five temperature variation experiments using the same 1/Ni(COD)2 system."
+  "extraction_notes": "Three temperature runs over solid Ni/H-ZSM-5."
 }
 
 ────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 3: Purely computational / theoretical paper (ZERO experiments)
+EXAMPLE 4: Homogeneous Molecular Catalyst or Purely Computational Study (ZERO)
 ────────────────────────────────────────────────────────────────────────────────
-Scenario: The paper only presents DFT calculations. No physical reactions were run.
+Scenario: Only soluble organometallic complex in THF (no solid phase) OR only DFT.
 
 Input text excerpt:
-"Using density functional theory (DFT) at the B3LYP/6-31G* level, we calculated
-the activation barriers for the Cossee-Arlman mechanism. The insertion barrier was
-found to be 15.3 kcal/mol. No experimental validation was performed."
+"Homogeneous ethylene oligomerization using soluble [NiBr2(PPh3)2]/AlEt2Cl
+dissolved in toluene at 30°C and 10 atm gave TOF=1200 h-1."
 
 Correct output:
 {
   "total_experiments": 0,
   "experiments": [],
-  "extraction_notes": "Purely computational DFT study. No physical experiments performed."
-}
-
-────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 4: Mixed paper — theory + one experimental validation
-────────────────────────────────────────────────────────────────────────────────
-Scenario: Most of the paper is computational, but there is ONE experimental section
-that validates the model predictions.
-
-Input text excerpt:
-"Quantum chemical calculations predicted high selectivity for butene-1.
-To validate, Ni/Al2O3 catalyst (5 wt% Ni) was tested in a batch autoclave
-at 300°C and 25 atm for 4 h. Ethylene conversion: 78%, butene-1 selectivity: 65%."
-
-Correct output:
-{
-  "total_experiments": 1,
-  "experiments": [
-    {
-      "experiment_number": 1,
-      "brief_description": "Ni/Al2O3 validation experiment at 300°C, 25 atm",
-      "catalyst_name": "Ni/Al2O3",
-      "reactant": "ethylene",
-      "main_temperature": "300°C",
-      "main_pressure": "25 atm",
-      "products_mentioned": "butene-1 (65% selectivity)",
-      "key_section": "Experimental section, validation run",
-      "key_parameters": "catalyst=Ni/Al2O3 (5 wt% Ni), temp=300°C, pressure=25 atm, conversion=78%, butene-1_sel=65%",
-      "confidence": 5
-    }
-  ],
-  "extraction_notes": "One physical validation experiment found. Remainder of paper is DFT calculation."
-}
-
-────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 5: Paper with incomplete data (some values missing)
-────────────────────────────────────────────────────────────────────────────────
-Scenario: A paper briefly mentions testing a catalyst but only reports a few values.
-You should still report it as 1 experiment — do not require complete data.
-
-Input text excerpt:
-"Preliminary tests with a Pd/SiO2 catalyst showed promising ethylene dimerization
-activity at elevated temperatures. Full characterization data will be reported elsewhere."
-
-Correct output:
-{
-  "total_experiments": 1,
-  "experiments": [
-    {
-      "experiment_number": 1,
-      "brief_description": "Pd/SiO2 preliminary ethylene dimerization test",
-      "catalyst_name": "Pd/SiO2",
-      "reactant": "ethylene",
-      "main_temperature": null,
-      "main_pressure": null,
-      "products_mentioned": "ethylene dimerization products",
-      "key_section": "preliminary results section",
-      "key_parameters": "catalyst=Pd/SiO2, reaction=ethylene dimerization",
-      "confidence": 2
-    }
-  ],
-  "extraction_notes": "Incomplete data — only catalyst mentioned. No quantitative values reported."
-}
-
-────────────────────────────────────────────────────────────────────────────────
-EXAMPLE 6: Catalyst variation with support (common in heterogeneous catalysis)
-────────────────────────────────────────────────────────────────────────────────
-Scenario: Same metal (Ni), but different support materials tested. Each combination
-is a separate experiment.
-
-Input text excerpt:
-"Table 3. Effect of support on Ni catalyst performance.
-Ni/Al2O3: conversion 85%, selectivity 70%.
-Ni/SiO2: conversion 72%, selectivity 82%.
-Ni/ZSM-5: conversion 91%, selectivity 60%.
-All at 400°C, WHSV=2 h-1."
-
-Correct output:
-{
-  "total_experiments": 3,
-  "experiments": [
-    {
-      "experiment_number": 1,
-      "brief_description": "Ni/Al2O3 catalyst at 400°C",
-      "catalyst_name": "Ni/Al2O3",
-      "reactant": "ethylene",
-      "main_temperature": "400°C",
-      "main_pressure": null,
-      "products_mentioned": "conversion 85%, selectivity 70%",
-      "key_section": "Table 3, Row 1 (Ni/Al2O3)",
-      "key_parameters": "catalyst=Ni/Al2O3, temp=400°C, WHSV=2 h-1, conversion=85%, selectivity=70%",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 2,
-      "brief_description": "Ni/SiO2 catalyst at 400°C",
-      "catalyst_name": "Ni/SiO2",
-      "reactant": "ethylene",
-      "main_temperature": "400°C",
-      "main_pressure": null,
-      "products_mentioned": "conversion 72%, selectivity 82%",
-      "key_section": "Table 3, Row 2 (Ni/SiO2)",
-      "key_parameters": "catalyst=Ni/SiO2, temp=400°C, WHSV=2 h-1, conversion=72%, selectivity=82%",
-      "confidence": 5
-    },
-    {
-      "experiment_number": 3,
-      "brief_description": "Ni/ZSM-5 catalyst at 400°C",
-      "catalyst_name": "Ni/ZSM-5",
-      "reactant": "ethylene",
-      "main_temperature": "400°C",
-      "main_pressure": null,
-      "products_mentioned": "conversion 91%, selectivity 60%",
-      "key_section": "Table 3, Row 3 (Ni/ZSM-5)",
-      "key_parameters": "catalyst=Ni/ZSM-5, temp=400°C, WHSV=2 h-1, conversion=91%, selectivity=60%",
-      "confidence": 5
-    }
-  ],
-  "extraction_notes": "Three support variations with same Ni loading. Conditions identical."
+  "extraction_notes": "Homogeneous dissolved organonickel catalyst only; no heterogeneous solid catalyst experiment."
 }
 """
+
+
+def _format_yaml_few_shot_examples(examples: Any) -> str:
+    """Render parser.few_shot_examples from reaction.yaml when provided."""
+    if not isinstance(examples, list) or not examples:
+        return ""
+    lines = ["## DOMAIN-SPECIFIC EXAMPLES FROM YAML"]
+    for idx, ex in enumerate(examples, 1):
+        if not isinstance(ex, dict):
+            continue
+        scenario = str(ex.get("scenario", "")).strip()
+        ex_in = str(ex.get("input", "")).strip()
+        ex_out = str(ex.get("output", "")).strip()
+        if not (ex_in or ex_out):
+            continue
+        header = f"### Domain Case {idx}: {scenario}" if scenario else f"### Domain Case {idx}"
+        lines.append(header)
+        if ex_in:
+            lines.append(f"Input: {ex_in}")
+        if ex_out:
+            lines.append(f"Expected enumeration: {ex_out}")
+        lines.append("")
+    return "\n".join(lines).rstrip()
 
 
 def generate_prompts(domain: Dict[str, Any], output_dir: str) -> None:
@@ -301,6 +222,7 @@ def generate_prompts(domain: Dict[str, Any], output_dir: str) -> None:
     differentiators = parser.get('experiment_differentiators', [])
     eligibility_rules = parser.get('eligibility_rules', [])
     include_worked_examples = parser.get('include_worked_examples', True)
+    yaml_few_shot = _format_yaml_few_shot_examples(parser.get('few_shot_examples', []))
     sub_names  = [s['name'] for s in domain.get('sub_domains', [])]
 
     # Fix "You are " prefix: role_description in YAML starts with
@@ -319,39 +241,41 @@ def generate_prompts(domain: Dict[str, Any], output_dir: str) -> None:
     eligibility_lines = '\n'.join(f'- {rule}' for rule in eligibility_rules)
     worked_examples = _PARSER_EXAMPLES if include_worked_examples else ""
 
-    # Build the JSON schema example using actual sub-domain names
+    # Build the JSON schema example showing both a table run (with resolved code)
+    # and a catalyst-named sub-heading run inheriting parent conditions.
     schema_example = json.dumps(
         {
             "total_experiments": 2,
             "experiments": [
                 {
                     "experiment_number": 1,
-                    "brief_description": "Ni/Al2O3 tested at 80°C under 30 atm",
-                    "catalyst_name": "Ni/Al2O3",
+                    "brief_description": "5 wt% Ni/Al-SBA-15 (labeled C4) tested at 250°C under 20 atm",
+                    "catalyst_name": "5 wt% Ni/Al-SBA-15",
                     "reactant": "ethylene",
-                    "main_temperature": "80°C",
-                    "main_pressure": "30 atm",
-                    "products_mentioned": "butene-1, hexene-1",
-                    "key_section": "Table 1, Row 1",
-                    "key_parameters": "catalyst=Ni/Al2O3, temp=80°C, TOF=52 h-1",
+                    "main_temperature": "250°C",
+                    "main_pressure": "20 atm",
+                    "products_mentioned": "C8-C16 olefins 48.0 wt%",
+                    "key_section": "Table 1, Row 2 (C4)",
+                    "key_parameters": "paper_code=C4, temp=250°C, pressure=20 atm, conversion=64.2%, TOF=185 h-1",
                     "confidence": 5
                 },
                 {
                     "experiment_number": 2,
-                    "brief_description": "Pt/Al2O3 tested at 80°C under 30 atm",
-                    "catalyst_name": "Pt/Al2O3",
+                    "brief_description": "5 wt% Ni-0.5 wt% La2O3/Al2O3 tested at 250°C under 20 atm",
+                    "catalyst_name": "5 wt% Ni-0.5 wt% La2O3/Al2O3",
                     "reactant": "ethylene",
-                    "main_temperature": "80°C",
-                    "main_pressure": "30 atm",
-                    "products_mentioned": "butene-1, hexene-1",
-                    "key_section": "Table 1, Row 2",
-                    "key_parameters": "catalyst=Pt/Al2O3, temp=80°C, TOF=411 h-1",
+                    "main_temperature": "250°C",
+                    "main_pressure": "20 atm",
+                    "products_mentioned": "C8 selectivity 24 wt%",
+                    "key_section": "2.3 Catalytic Evaluation > 2.3.2 5 wt% Ni-0.5 wt% La2O3/Al2O3",
+                    "key_parameters": "catalyst=5 wt% Ni-0.5 wt% La2O3/Al2O3, temp=250°C, pressure=20 atm, conversion=61%",
                     "confidence": 5
                 }
             ],
-            "extraction_notes": "Two distinct catalyst systems tested at identical conditions."
+            "extraction_notes": "Enumerated one coded table run (C4 resolved from Introduction) and one catalyst sub-heading run inheriting shared setup from section 2.3."
         },
-        indent=2
+        indent=2,
+        ensure_ascii=False,
     )
 
     parser_content = f"""{role_sentence}
@@ -367,15 +291,26 @@ ONLY return the JSON object described below.
 ## HETEROGENEOUS-CATALYST ELIGIBILITY
 {eligibility_lines}
 
+## HOW TO SCAN SECTIONS & SUB-HEADINGS
+The paper text is supplied as heading-delimited blocks formatted like:
+  [SECTION section-004 | Parent Heading > Child Sub-heading]
+- Read EVERY `[SECTION ...]` block and EVERY Markdown sub-heading (`##`, `###`, `####`) from start to finish — do NOT stop after extracting a summary table.
+- When an `Experimental`, `Catalytic Tests`, `Catalytic Evaluation`, or `Results` heading splits into multiple sub-headings named after different catalysts or samples (e.g., `### Ni/Al2O3`, `### Ni-La/Al2O3`, `### C1`, `### C2`), you MUST enumerate EVERY tested catalyst sub-heading separately (do NOT collapse or group them into one experiment).
+- If multiple temperatures, pressures, or conditions are tested within one catalyst sub-heading, create one experiment entry per distinct condition.
+- Inherit shared solid-phase evidence, reactor type, and baseline operating conditions from a parent `[SECTION ...]` block whenever child catalyst sub-headings under it omit repeating them.
+- Resolve paper-internal codes (`C1`, `C4`, `N1`, `Ni1`, `Ni-s`) or bare metal labels (`Ni`) to the FULL chemical name/formulation defined anywhere in the paper for `catalyst_name`, and always keep `paper_code=<raw_label>` in `key_parameters` so downstream agents can still match the exact row or sub-heading.
+
 ## WHAT COUNTS AS ONE EXPERIMENT
 Only a physical ethylene conversion run that meets the heterogeneous-catalyst
-eligibility rules above. Do not count catalyst synthesis or characterization as
-a reaction experiment.
+eligibility rules above. Do not count pure catalyst synthesis or characterization
+sub-headings with NO reaction test as an experiment; however, DO count catalyst
+sub-headings that report both characterization/synthesis and a reaction test.
 
 ## WHAT MAKES TWO SEPARATE EXPERIMENTS
 {differentiator_lines}
-- Each table row with different numerical results = a separate experiment
-- A temperature series (e.g. 30°C, 55°C, 80°C, 105°C) = one experiment per temperature
+- Each table row with different catalyst or numerical results = a separate experiment
+- Each tested catalyst/sample sub-heading under an experimental or results heading = a separate experiment
+- A temperature or pressure series (e.g. 200°C, 250°C, 300°C) = one experiment per condition
 
 ## REQUIRED JSON STRUCTURE — COPY THIS EXACTLY:
 ```json
@@ -384,16 +319,16 @@ a reaction experiment.
 
 ## FIELD DEFINITIONS
 - **experiment_number**: Sequential integer starting at 1.
-- **brief_description**: One English sentence — catalyst name + reaction + key condition.
-- **catalyst_name**: Exact catalyst identifier as written (e.g. "Ni/Al2O3", "Ni/H-ZSM-5").
-- **reactant**: Primary feedstock (e.g. "ethylene", "HDPE", "propylene").
-- **main_temperature**: Temperature as written (e.g. "80°C", "80-105°C"). null if not stated.
-- **main_pressure**: Pressure as written (e.g. "30 atm", "20-35 atm"). null if not stated.
-- **products_mentioned**: Key products/yields noted (e.g. "butene-1 71%, hexene-1 21%").
-- **key_section**: Exact location in paper — table name + row if applicable
-  (e.g. "Table 1, Row 2 (Ligand 2)", "Table 2, Test 4", "Experimental section").
-- **key_parameters**: Comma-separated key=value pairs of the most important
-  distinguishing values (temperature, TOF, conversion, selectivity, etc.).
+- **brief_description**: One English sentence — full catalyst name + reaction + key condition (include `(labeled <code/name>)` if the paper uses a shorthand code).
+- **catalyst_name**: Full chemical name or formulation resolved from the paper (e.g. "5 wt% Ni/Al-SBA-15", "NiO/H-ZSM-5"). If the table or sub-heading uses a code like "C4" or bare "Ni", resolve the full formulation from Abstract/Introduction/Materials/Synthesis and record `paper_code=C4` in `key_parameters`.
+- **reactant**: Primary feedstock (e.g. "ethylene"; note co-feed if any).
+- **main_temperature**: Temperature as written (e.g. "250°C", "200-300°C"). null if not stated.
+- **main_pressure**: Pressure as written (e.g. "20 atm", "15-30 bar"). null if not stated.
+- **products_mentioned**: Key products/metrics noted (e.g. "C8 24 wt%, C8-C16 48 wt%").
+- **key_section**: Exact location in paper — table + row or heading path
+  (e.g. "Table 1, Row 2 (C4)", "2.3 Catalytic Evaluation > 2.3.2 Ni-La/Al2O3").
+- **key_parameters**: Comma-separated key=value pairs of distinguishing values
+  (always include `paper_code=<raw_label>` when coded, plus temp, pressure, conversion, TOF, selectivity, etc.).
 - **confidence**: Integer 1-5. Use 5 if values are explicitly stated, 3 if inferred.
 
 ## STRICT RULES
@@ -402,6 +337,8 @@ a reaction experiment.
 - If the paper has no eligible heterogeneous ethylene-conversion experiment, return:
   {{"total_experiments": 0, "experiments": [], "extraction_notes": "No eligible heterogeneous-catalyst ethylene conversion experiments."}}
 - Return ONLY the JSON object. No explanation, no markdown fences.
+
+{yaml_few_shot}
 
 {worked_examples}
 """
@@ -423,11 +360,15 @@ a reaction experiment.
             "## CONTEXT YOU WILL RECEIVE",
             "At the top of the user message you will see a structured block like:",
             "  TARGET EXPERIMENT: #2 of 5",
-            "  Catalyst/System : 1/Ni(COD)2",
-            "  Temperature     : 80°C",
-            "  Paper location  : Table 2, Test 3",
+            "  Description    : 5 wt% Ni-0.5 wt% La2O3/Al-SBA-15 tested at 250°C (labeled C4)",
+            "  Catalyst/System: 5 wt% Ni-0.5 wt% La2O3/Al-SBA-15",
+            "  Temperature    : 250°C",
+            "  Paper location : Table 1, Row 2 (C4)  [or Experimental > 2.3.2 Ni-La/Al2O3]",
+            "  Key parameters : paper_code=C4, temp=250°C, conversion=64.2%",
             "Use this block to identify WHICH experiment you are extracting.",
-            "Extract data ONLY for that specific experiment. Ignore all others.",
+            "Extract data and measurements ONLY for that specific experiment — never copy measurements from other runs.",
+            "However, DO read Abstract, Introduction, Materials, Synthesis, parent headings, and table/scheme footnotes",
+            "whenever they define shorthand catalyst codes (e.g., C1-C4, N1, Ni1, Ni-s) or shared preparation/reactor setups for this target experiment.",
             "",
             "## REQUIRED FIELDS",
         ]
@@ -439,7 +380,7 @@ a reaction experiment.
             units  = field.get('allowed_units', [])
             f_min  = field.get('min')
             f_max  = field.get('max')
-            t_unit = field.get('target_unit', '')
+            t_unit = field.get('target_unit') or ''
 
             content_lines.append(f"### `{f_name}` ({f_type})")
             if hint:
@@ -449,9 +390,10 @@ a reaction experiment.
             if t_unit:
                 content_lines.append(f"  Preferred output unit: {t_unit}")
             if f_min is not None or f_max is not None:
+                unit_suffix = f" {t_unit}" if t_unit else ""
                 content_lines.append(
                     f"  Valid range: {f_min if f_min is not None else '—'} "
-                    f"to {f_max if f_max is not None else '∞'} {t_unit}"
+                    f"to {f_max if f_max is not None else '∞'}{unit_suffix}"
                 )
             content_lines.append("")
 
@@ -477,25 +419,45 @@ a reaction experiment.
         ])
 
         # Build a concrete JSON example for this sub-domain
-        example_dict: Dict[str, Any] = {"confidence_score": 5, "source_quote": "exact sentence from paper"}
+        quote_example = sub.get('example_source_quote', 'exact sentence from paper')
+        example_dict: Dict[str, Any] = {"confidence_score": 5, "source_quote": quote_example}
         for field in sub.get('fields', []):
             f_name = field['name']
             f_type = field.get('type', 'string')
+            has_ex = 'example' in field
+            ex_val = field.get('example')
+            ex_unit = field.get('example_unit') if 'example_unit' in field else (
+                field.get('target_unit') or (field.get('allowed_units') or [None])[0]
+            )
             if f_type == 'float':
-                example_dict[f"{f_name}_value"] = 52.0
-                example_dict[f"{f_name}_unit"] = field.get('target_unit', 'unit')
+                example_dict[f"{f_name}_value"] = ex_val if has_ex else 52.0
+                example_dict[f"{f_name}_unit"] = None if (has_ex and ex_val is None) else ex_unit
             elif f_type == 'range':
-                example_dict[f"{f_name}_min"] = 80.0
-                example_dict[f"{f_name}_max"] = 105.0
-                example_dict[f"{f_name}_unit"] = field.get('target_unit', 'unit')
+                if has_ex and ex_val is None:
+                    example_dict[f"{f_name}_min"] = None
+                    example_dict[f"{f_name}_max"] = None
+                    ex_unit = None
+                elif isinstance(ex_val, dict):
+                    example_dict[f"{f_name}_min"] = ex_val.get('min')
+                    example_dict[f"{f_name}_max"] = ex_val.get('max')
+                elif isinstance(ex_val, (list, tuple)) and len(ex_val) == 2:
+                    example_dict[f"{f_name}_min"] = ex_val[0]
+                    example_dict[f"{f_name}_max"] = ex_val[1]
+                else:
+                    example_dict[f"{f_name}_min"] = 80.0
+                    example_dict[f"{f_name}_max"] = 105.0
+                example_dict[f"{f_name}_unit"] = ex_unit
             elif f_type in ('string', 'enum'):
                 vals = field.get('allowed_values', [])
-                example_dict[f_name] = vals[0] if vals else "example value"
+                if has_ex:
+                    example_dict[f_name] = ex_val
+                else:
+                    example_dict[f_name] = vals[0] if vals else "example value"
 
         content_lines.extend([
             "## EXAMPLE OUTPUT (fill with real values from the paper):",
             "```json",
-            json.dumps(example_dict, indent=2),
+            json.dumps(example_dict, indent=2, ensure_ascii=False),
             "```",
             "",
             "## OUTPUT FORMAT",
@@ -517,8 +479,10 @@ a reaction experiment.
         'ONLY return a JSON object with the experiments list.\n\n'
         'Specifically look for:\n'
         '- Tables showing results for different catalysts or conditions\n'
-        '- Sections labelled "Experimental", "Results", "Catalytic Tests"\n'
-        '- Any reported yield, conversion, selectivity, temperature, or pressure values\n'
+        '- Sections labelled "Experimental", "Results", "Catalytic Tests", "Catalytic Evaluation"\n'
+        '- Nested sub-headings ([SECTION ... | Parent > Sub-heading]) where each sub-heading is named after a different catalyst or sample (extract EVERY tested sub-heading individually; do NOT merge or skip them)\n'
+        '- Prose results, yield, conversion, selectivity, TOF, temperature, or pressure values (inheriting shared reactor/solid-catalyst setup from parent headings when omitted in child sub-headings)\n'
+        '- Full chemical names defined once in Abstract, Introduction, Materials, or Synthesis when tables or sub-headings only use codes (C1, N1, Ni1) or bare element labels (Ni)\n'
         '- Each unique catalyst + condition combination = one experiment\n\n'
         'SELECTED PAPER SECTIONS (Markdown headings and source text; references are excluded):\n'
         '{paper_content}\n\n'
@@ -527,8 +491,12 @@ a reaction experiment.
         '"""\n\n'
         'SUBDOMAIN_USER_TEMPLATE = """\n'
         'You will receive a TARGET EXPERIMENT block at the top, followed by\n'
-        'task-relevant Markdown section blocks. Extract data ONLY for the specified\n'
-        'target experiment and use only the supplied sections as evidence.\n\n'
+        'task-relevant Markdown section blocks ([SECTION ...]). Extract values ONLY for the\n'
+        'specified target experiment using only the supplied sections as evidence.\n'
+        'If Catalyst/System, Key parameters (paper_code), or the target table/sub-heading uses a\n'
+        'shorthand label (e.g., C1-C4, N1, Ni1) or bare metal (Ni), check Abstract, Introduction,\n'
+        'Materials, Synthesis, parent headings, and footnotes to recover the complete chemical\n'
+        'formulation and preparation details.\n\n'
         '{experiment_text}\n'
         '"""\n'
     )

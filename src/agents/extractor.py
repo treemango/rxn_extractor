@@ -168,11 +168,11 @@ class Extractor:
                 f"Key parameters : {key_params}\n"
                 f"{'='*60}\n"
                 f"CRITICAL INSTRUCTIONS:\n"
-                f"  1. Extract data ONLY for the experiment described above.\n"
-                f"  2. If the paper contains multiple experiments, IGNORE all others.\n"
-                f"  3. Focus especially on the section/table referenced in 'Paper location'.\n"
-                f"  4. If a field is not mentioned for THIS specific experiment, return null.\n"
-                f"  5. Never mix values from a different experiment into this one.\n"
+                f"  1. Extract data ONLY for the single target experiment described above.\n"
+                f"  2. Do NOT copy measurements, operating values, or performance numbers from other experiments or other rows.\n"
+                f"  3. Focus on 'Paper location' (and its parent heading) for this run's data, and use any 'paper_code' in 'Key parameters' to match shorthand labels in tables or sub-headings.\n"
+                f"  4. Consult Abstract, Introduction, Materials, Synthesis, parent headings, and table/scheme footnotes whenever needed to resolve shorthand codes (e.g., C1-C4, N1, Ni1) or bare metals (Ni) into the full catalyst formulation and shared setup.\n"
+                f"  5. If a field is not stated for THIS specific experiment (even after checking shared parent setup and catalyst definitions), return null.\n"
                 f"{'='*60}"
             )
 
